@@ -1,0 +1,108 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Pong in Browser</title>
+    <!-- Pixelated arcade font -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+      canvas { background: #111; display: block; margin: 0 auto; }
+      body { background: #000; color: #eee; font-family: 'Press Start 2P', monospace; text-align: center; }
+      h2 { font-size: 16px; }
+      p { font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h2>PONG</h2>
+    <canvas id="game" width="800" height="450"></canvas>
+    <p>Controls: W/S for left paddle, ↑/↓ for right paddle</p>
+    <script>
+      const c = document.getElementById('game');
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      const paddleW = 12, paddleH = 80, ballR = 7;
+
+      const left = { x: 30, y: H/2 - paddleH/2, vy: 0, speed: 300 };
+      const right = { x: W - 30 - paddleW, y: H/2 - paddleH/2, vy: 0, speed: 300 };
+      const ball = { x: W/2, y: H/2, vx: 240, vy: 120 };
+
+      let scoreLeft = 0, scoreRight = 0;
+      const keys = {};
+
+      window.addEventListener('keydown', e => keys[e.code] = true);
+      window.addEventListener('keyup',   e => keys[e.code] = false);
+
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min((now - last) / 1000, 0.02);
+        last = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function update(dt) {
+        // Paddle movement
+        left.vy = 0;
+        if (keys['KeyW']) left.vy -= left.speed;
+        if (keys['KeyS']) left.vy += left.speed;
+
+        right.vy = 0;
+        if (keys['ArrowUp']) right.vy -= right.speed;
+        if (keys['ArrowDown']) right.vy += right.speed;
+
+        left.y  = Math.max(0, Math.min(H - paddleH, left.y  + left.vy  * dt));
+        right.y = Math.max(0, Math.min(H - paddleH, right.y + right.vy * dt));
+
+        // Ball movement
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+
+        // Wall bounce
+        if (ball.y < ballR && ball.vy < 0) ball.vy = -ball.vy;
+        if (ball.y > H - ballR && ball.vy > 0) ball.vy = -ball.vy;
+
+        // Paddle collisions
+        if (ball.x - ballR < left.x + paddleW && ball.y > left.y && ball.y < left.y + paddleH && ball.vx < 0) {
+          ball.vx = -ball.vx * 1.03;
+          const hit = (ball.y - (left.y + paddleH/2)) / (paddleH/2);
+          ball.vy = hit * Math.abs(ball.vx) * 0.6;
+          ball.x = left.x + paddleW + ballR;
+        }
+        if (ball.x + ballR > right.x && ball.y > right.y && ball.y < right.y + paddleH && ball.vx > 0) {
+          ball.vx = -ball.vx * 1.03;
+          const hit = (ball.y - (right.y + paddleH/2)) / (paddleH/2);
+          ball.vy = hit * Math.abs(ball.vx) * 0.6;
+          ball.x = right.x - ballR;
+        }
+
+        // Scoring
+        if (ball.x < -20) { scoreRight++; resetBall(); }
+        if (ball.x > W + 20) { scoreLeft++; resetBall(); }
+      }
+
+      function resetBall() {
+        ball.x = W/2; ball.y = H/2;
+        ball.vx = (Math.random() < 0.5 ? -1 : 1) * 220;
+        ball.vy = (Math.random() * 2 - 1) * 120;
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#fff';
+        for (let y = 0; y < H; y += 20) ctx.fillRect(W/2 - 2, y, 4, 12);
+        ctx.fillRect(left.x, left.y, paddleW, paddleH);
+        ctx.fillRect(right.x, right.y, paddleW, paddleH);
+        ctx.beginPath(); ctx.arc(ball.x, ball.y, ballR, 0, Math.PI*2); ctx.fill();
+
+        // Scores
+        ctx.font = "20px 'Press Start 2P', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(scoreLeft, W/2 - 50, 40);
+        ctx.fillText(scoreRight, W/2 + 50, 40);
+      }
+
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>
